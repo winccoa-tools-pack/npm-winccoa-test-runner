@@ -5,10 +5,11 @@
 
 import * as path from 'path';
 import { CtrlComponent } from '@winccoa-tools-pack/npm-winccoa-core/types/components/implementations/CtrlComponent';
-import { getProjectByProjectPath } from '@winccoa-tools-pack/npm-winccoa-core/utils/winccoa-project-environment';
+import { findRegisteredProject } from '../utils/registry.js';
 import { TestExecutionOptions, TestExecutionResult, TestFile, TestFilter } from '../types/index.js';
 import { errorMessage, log } from '../utils/logger.js';
 import { runProcess } from '../utils/process.js';
+import { toScriptArgument } from '../utils/script-path.js';
 import { createResultFiles, deleteResultFiles, resultFilesExist } from '../utils/result-files.js';
 
 /**
@@ -104,7 +105,7 @@ async function resolveProject(
     }
 
     try {
-        const project = await getProjectByProjectPath(options.projectPath);
+        const project = await findRegisteredProject(options.projectPath, { exact: false });
         if (project) {
             return { name: project.getId(), version: project.getVersion() };
         }
@@ -153,8 +154,11 @@ async function executeTestInternal(
             throw new Error(`WinCC OA control manager ${ctrl.getName()} not found`);
         }
 
-        // Format: scriptPath -proj projectName [-ETM.oaTest.testCases=testId]
-        const args: string[] = [scriptPath, '-proj', project.name];
+        // WCCOActrl only finds scripts in the script folders of the project, not by absolute path
+        const args: string[] = [toScriptArgument(scriptPath), '-proj', project.name];
+        if (options.standalone) {
+            args.push('-n');
+        }
         if (testCaseId) {
             args.push(`-ETM.oaTest.testCases=${testCaseId}`);
         }

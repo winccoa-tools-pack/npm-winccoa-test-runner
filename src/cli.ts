@@ -14,6 +14,13 @@ import {
     parseTestResults,
     findResultFiles,
     setLogger,
+    DEFAULT_TEST_PROJECT_STEPS,
+    ensureHostProject,
+    parseSteps,
+    removeHostProject,
+    runTestProjectSteps,
+    scaffoldTestStructure,
+    validateConfigs,
 } from './index.js';
 import {
     formatDiscoveredTests,
@@ -63,6 +70,13 @@ async function writeReport(
     await fs.writeFile(target, content, 'utf-8');
     console.log(`Report written to ${target}`);
 }
+/**
+ * Collect values of a repeatable option
+ */
+function collect(value: string, previous: string[]): string[] {
+    return [...previous, value];
+}
+
 /**
  * Command: discover
  * Discover all tests in a project
@@ -128,6 +142,7 @@ program
         'File for the json or junit output (default: test-results.json or test-results.xml)',
     )
     .option('--timeout <ms>', 'Test timeout in milliseconds', '60000')
+    .option('--standalone', 'Run without event manager (-n), the project does not have to run')
     .action(async (options) => {
         try {
             const projectPath = program.opts().project || process.cwd();
@@ -145,6 +160,7 @@ program
                 installPath: program.opts().installPath,
                 version: program.opts().oaVersion,
                 timeout,
+                standalone: options.standalone === true,
             };
 
             let exitCode: number | null = 0;
@@ -300,6 +316,169 @@ program
             process.exit(hasFailures ? 1 : 0);
         } catch (error) {
             console.error('❌ Parse failed:', error);
+            process.exit(1);
+        }
+    });
+
+/**
+ * Command: init
+ * Create a WinCC_OA_Test structure
+ */
+program
+    .command('init')
+    .description('Create a WinCC_OA_Test structure with an example test suite')
+    .argument('[dir]', 'Root folder of the test structure', 'WinCC_OA_Test')
+    .option('-s, --suite <name>', 'Name of the example suite', 'example')
+    .option('--force', 'Overwrite files that already exist')
+    .action((dir: string, options) => {
+        try {
+            const result = scaffoldTestStructure({
+                targetDir: dir,
+                suiteName: options.suite,
+                force: options.force === true,
+            });
+
+            console.log(`Test structure: ${result.root}`);
+            result.created.forEach((file) => console.log(`  created  ${file}`));
+            result.skipped.forEach((file) => console.log(`  kept     ${file}`));
+            console.log(`\nNext: winccoa-test validate ${dir}`);
+            console.log(`      winccoa-test project --config ${result.testProjectConfig}`);
+            process.exit(0);
+        } catch (error) {
+            console.error('Init failed:', error instanceof Error ? error.message : error);
+            process.exit(1);
+        }
+    });
+
+/**
+ * Command: validate
+ * Validate TestFramework config files against JSON schemas
+ */
+program
+    .command('validate')
+    .description('Validate TestFramework config files (testSuite, testProj, testRuns, ...)')
+    .argument('<paths...>', 'Config files or folders')
+    .option('--filter <pattern>', 'File filter for folders', '*.config')
+    .option('--profile <profile>', 'Schema profile: ctrltf, squish')
+    .option('--extend <schema>', 'Overlay schema, can be repeated', collect, [])
+    .option('--report-format <format>', 'Report format: sarif, gitlab')
+    .option('--report-file <path>', 'File for the report')
+    .option('--report-root <dir>', 'Base folder of the paths in the report (default: cwd)')
+    .action(async (paths: string[], options) => {
+        try {
+            const result = await validateConfigs(paths, {
+                version: program.opts().oaVersion,
+                filter: options.filter,
+                profile: options.profile,
+                extend: options.extend,
+                reportFormat: options.reportFormat,
+                reportFile: options.reportFile,
+                reportRoot: options.reportRoot,
+            });
+
+            result.notes.forEach((note) => console.error(`Note: ${note}`));
+            console.log(result.output.trimEnd());
+            process.exit(result.valid ? 0 : 1);
+        } catch (error) {
+            console.error('Validation failed:', error instanceof Error ? error.message : error);
+            process.exit(2);
+        }
+    });
+
+/**
+ * Command: project
+ * Run steps of the test project life cycle
+ */
+program
+    .command('project')
+    .description('Create, start, test, stop or delete the project of a test suite (WinCC OA 3.21+)')
+    .requiredOption('-c, --config <path>', 'testProj.<id>.config of the test suite')
+    .option(
+        '--steps <list>',
+        'Comma separated steps: create, start, startTestManagers, stop, delete, cleanUpAfterTest',
+        DEFAULT_TEST_PROJECT_STEPS.join(','),
+    )
+    .option('--host-project <name>', 'Registered project that runs the script')
+    .option('--host-dir <path>', 'Folder of the automatically created host project')
+    .option('--start-timeout <seconds>', 'Seconds the project may take to start')
+    .option('--timeout <ms>', 'Timeout of the whole run in milliseconds', '1800000')
+    .action(async (options) => {
+        try {
+            const result = await runTestProjectSteps({
+                configPath: options.config,
+                steps: parseSteps(options.steps),
+                version: program.opts().oaVersion,
+                hostProject: options.hostProject,
+                hostDir: options.hostDir,
+                autoStartTimeout:
+                    options.startTimeout === undefined
+                        ? undefined
+                        : parseInt(options.startTimeout, 10),
+                timeout: parseInt(options.timeout, 10),
+            });
+
+            console.log(`Steps:        ${result.steps.join(', ')}`);
+            console.log(`Host project: ${result.hostProject.name}`);
+            console.log(`Log:          ${result.logFile}`);
+            console.log(
+                result.success
+                    ? 'Result:       success'
+                    : `Result:       failed (exit code ${result.exitCode}${
+                          result.failedStep ? `, step ${result.failedStep}` : ''
+                      })`,
+            );
+            process.exit(result.success ? 0 : 1);
+        } catch (error) {
+            console.error('Project run failed:', error instanceof Error ? error.message : error);
+            process.exit(2);
+        }
+    });
+
+/**
+ * Command: host
+ * Manage the host project that runs testProject.ctl
+ */
+const host = program
+    .command('host')
+    .description('Manage the host project that runs the test project script');
+
+host.command('ensure')
+    .description('Create and register the host project if needed, install the script')
+    .option('--test-root <path>', 'Root of the test structure (WinCC_OA_Test)')
+    .option('--host-dir <path>', 'Folder of the host project')
+    .action(async (options) => {
+        try {
+            const project = await ensureHostProject({
+                version: program.opts().oaVersion,
+                testRoot: options.testRoot,
+                hostDir: options.hostDir,
+            });
+            console.log(
+                `Host project: ${project.name} (${project.created ? 'created' : 'exists'})`,
+            );
+            console.log(`Folder:       ${project.dir}`);
+            process.exit(0);
+        } catch (error) {
+            console.error('Host failed:', error instanceof Error ? error.message : error);
+            process.exit(1);
+        }
+    });
+
+host.command('remove')
+    .description('Unregister the host project and delete its folder')
+    .option('--test-root <path>', 'Root of the test structure (WinCC_OA_Test)')
+    .option('--host-dir <path>', 'Folder of the host project')
+    .action(async (options) => {
+        try {
+            const removed = await removeHostProject({
+                version: program.opts().oaVersion,
+                testRoot: options.testRoot,
+                hostDir: options.hostDir,
+            });
+            console.log(removed ? 'Host project removed' : 'No host project found');
+            process.exit(0);
+        } catch (error) {
+            console.error('Host failed:', error instanceof Error ? error.message : error);
             process.exit(1);
         }
     });

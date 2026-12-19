@@ -22,6 +22,38 @@ export { executeTest, executeMultipleTests, executeTestFiles } from './api/execu
 // Export parsing API
 export { parseTestResults, parseJsonResults, findResultFiles } from './api/parsers/index.js';
 
+// Export test project life cycle API (needs WinCC OA 3.21+)
+export {
+    runTestProjectSteps,
+    parseSteps,
+    findTestRoot,
+    buildScriptArgs,
+    TEST_PROJECT_STEPS,
+    DEFAULT_TEST_PROJECT_STEPS,
+} from './api/test-project.js';
+export type { TestProjectOptions, TestProjectResult, TestProjectStep } from './api/test-project.js';
+export {
+    ensureHostProject,
+    removeHostProject,
+    installScripts,
+    renderHostConfig,
+    getDefaultHostDir,
+    TEST_PROJECT_SCRIPT,
+} from './api/host-project.js';
+export type { HostProject, HostProjectOptions } from './api/host-project.js';
+export {
+    listSupportedVersions,
+    resolveVersion,
+    MIN_TEST_PROJECT_VERSION,
+    SCHEMA_VERIFIED_VERSIONS,
+} from './api/oa-install.js';
+
+// Export config validation and scaffold API
+export { validateConfigs, getValidatorBin } from './api/config-validation.js';
+export type { ValidateConfigOptions, ValidateConfigResult } from './api/config-validation.js';
+export { scaffoldTestStructure, renderTestStructure } from './api/scaffold.js';
+export type { ScaffoldOptions, ScaffoldResult } from './api/scaffold.js';
+
 // Export logger (the library is silent unless a sink is registered)
 export { setLogger } from './utils/logger.js';
 export type { LogSink } from './utils/logger.js';

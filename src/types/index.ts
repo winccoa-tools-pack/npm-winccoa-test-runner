@@ -212,6 +212,12 @@ export interface TestExecutionOptions {
     timeout?: number;
 
     /**
+     * Run without connection to the event manager (`-n`), so the project does not have to be running
+     * @default false
+     */
+    standalone?: boolean;
+
+    /**
      * Additional environment variables
      */
     env?: Record<string, string>;

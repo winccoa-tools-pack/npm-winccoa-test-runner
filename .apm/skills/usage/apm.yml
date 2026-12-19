@@ -1,0 +1,7 @@
+name: winccoa-test-runner-usage-skills
+version: 0.1.0
+description: AI skills for users of the WinCC OA test runner (CLI and API).
+dependencies:
+  apm:
+    - path: ./winccoa-test-runner-usage
+    - path: ./winccoa-test-suite-structure

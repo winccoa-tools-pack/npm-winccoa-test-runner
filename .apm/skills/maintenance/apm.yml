@@ -1,0 +1,6 @@
+name: winccoa-test-runner-maintenance-skills
+version: 0.1.0
+description: AI skills for maintaining the WinCC OA test runner package.
+dependencies:
+  apm:
+    - path: ./test-runner-maintenance

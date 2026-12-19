@@ -4,6 +4,7 @@
  */
 
 import { spawn } from 'child_process';
+import * as fs from 'fs';
 
 export interface RunProcessOptions {
     /**
@@ -20,6 +21,11 @@ export interface RunProcessOptions {
      * Additional environment variables
      */
     env?: Record<string, string>;
+
+    /**
+     * File that receives stdout and stderr of the process (appended). Without it the output is dropped.
+     */
+    logFile?: string;
 }
 
 /**
@@ -41,8 +47,11 @@ export function runProcess(
             return;
         }
 
+        const logFd = options.logFile ? fs.openSync(options.logFile, 'a') : undefined;
+        const output = logFd ?? 'ignore';
+
         const child = spawn(executable, args, {
-            stdio: 'ignore',
+            stdio: ['ignore', output, output],
             windowsHide: true,
             env: options.env ? { ...process.env, ...options.env } : process.env,
         });
@@ -56,6 +65,9 @@ export function runProcess(
             settled = true;
             clearTimeout(timer);
             signal?.removeEventListener('abort', onAbort);
+            if (logFd !== undefined) {
+                fs.closeSync(logFd);
+            }
             finish();
         }
 
