@@ -1,0 +1,11 @@
+name: npm-winccoa-test-runner-skills
+version: 0.1.0
+description: >
+  AI agent configuration for the WinCC OA test runner repository
+
+dependencies:
+  apm:
+    - git: https://github.com/winccoa-knowledge-hub/wincc-oa-helper-tools.git
+      ref: main
+    - ./.apm/skills/maintenance
+    - ./.apm/skills/usage

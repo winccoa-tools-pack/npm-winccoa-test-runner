@@ -32,6 +32,15 @@ Part of the [winccoa-tools-pack](https://github.com/winccoa-tools-pack) ecosyste
   - Perfect for AI-driven test automation
   - Can be integrated into VS Code extensions
 
+- **🧪 Test project life cycle** (WinCC OA 3.21+): Create, start, test, stop and delete the project of a test suite step by step
+  - Create a test project once and run test scripts in it in a fraction of a second
+  - No registered project needed: a host project is created automatically
+  - See [docs/test-project-lifecycle.md](docs/test-project-lifecycle.md)
+
+- **✅ Config validation and scaffold**: `validate` checks TestFramework configs against JSON schemas, `init` creates a working `WinCC_OA_Test` structure
+
+- **🤖 AI skills**: APM skills for users and maintainers, see [docs/ai-integration.md](docs/ai-integration.md)
+
 ## 📦 Installation
 
 ```shell
@@ -110,7 +119,32 @@ winccoa-test parse --result-file /path/to/fullResult.json
 winccoa-test parse --output junit --output-file test-results.xml
 ```
 
-## 🧩 API Usage
+## � Test structure, validation and test project
+
+These commands cover the work around the tests. More in the [documentation](docs/README.md).
+
+```shell
+# Create a WinCC_OA_Test structure with an example suite
+winccoa-test init WinCC_OA_Test --suite example
+
+# Validate TestFramework configs (testRuns, testSuite, testProj, general, users)
+winccoa-test validate WinCC_OA_Test
+
+# Create the test project of a suite, without starting it (WinCC OA 3.21+)
+winccoa-test project --config WinCC_OA_Test/TestSuites/suite_example/testProj.Example.config --steps create
+
+# Run the OaTest of the suite in it, without event manager
+winccoa-test run --standalone --project WinCC_OA_Test/Projects/Running/Example_3.22 \
+  --file WinCC_OA_Test/TestSuites/suite_example/sub_example/scripts/tests/libs/classes/example/Example.ctl
+
+# Delete the test project
+winccoa-test project --config WinCC_OA_Test/TestSuites/suite_example/testProj.Example.config --steps stop,delete
+```
+
+`project` runs the bundled `testProject.ctl` in an automatically created host project.
+Steps: `create`, `start`, `startTestManagers`, `stop`, `delete`, `cleanUpAfterTest`.
+
+## �🧩 API Usage
 
 Use the test runner programmatically in your Node.js/TypeScript projects:
 
@@ -227,7 +261,18 @@ fs.writeFileSync('test-results.xml', junitXml);
 
 ## 🤖 AI Integration
 
-This tool is designed for AI-driven test automation:
+The repository ships [APM](https://github.com/microsoft/apm) skills that teach AI agents how to use and maintain the runner:
+
+| Package | Skills |
+| --- | --- |
+| `.apm/skills/usage` | `winccoa-test-runner-usage` (workflows, flags, pitfalls), `winccoa-test-suite-structure` (layout and config formats) |
+| `.apm/skills/maintenance` | `test-runner-maintenance` (architecture, rules, checks) |
+
+```shell
+apm install winccoa-tools-pack/npm-winccoa-test-runner/.apm/skills/usage
+```
+
+See [docs/ai-integration.md](docs/ai-integration.md). This tool is designed for AI-driven test automation:
 
 ```typescript
 // Example: AI agent discovers and runs tests
@@ -407,6 +452,13 @@ main(...)
 - Check file permissions and paths
 - Verify test execution completed successfully
 
+### `project` fails
+
+- Read the log file printed by the command, it holds the output of the script
+- Needs WinCC OA 3.21 or newer with the TestFramework sub-project installed
+- A failed `start` leaves the project running: finish with `--steps stop,delete`
+- See [docs/troubleshooting.md](docs/troubleshooting.md)
+
 ## 📚 Ecosystem Integration
 
 This package works seamlessly with:
@@ -432,6 +484,9 @@ npm run test:unit
 
 # Run only integration tests
 npm run test:integration
+
+# Run tests with a real WinCC OA 3.21+ installation (about 80 s, no license needed)
+npm run test:oa
 
 # Lint code
 npm run lint
