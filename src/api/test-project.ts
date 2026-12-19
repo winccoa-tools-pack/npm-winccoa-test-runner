@@ -8,9 +8,11 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { CtrlComponent } from '@winccoa-tools-pack/npm-winccoa-core/types/components/implementations/CtrlComponent';
+import { getRegisteredProjects } from '@winccoa-tools-pack/npm-winccoa-core';
 import { errorMessage, log } from '../utils/logger.js';
 import { runProcess } from '../utils/process.js';
 import { TEST_PROJECT_SCRIPT, ensureHostProject, HostProject } from './host-project.js';
+import { makeProjectHeadless } from './project-config.js';
 
 export const TEST_PROJECT_STEPS = [
     'create',
@@ -63,6 +65,12 @@ export interface TestProjectOptions {
     /** Seconds the project may take to start (script default: 60). */
     autoStartTimeout?: number;
 
+    /**
+     * Set UI managers that ask for a login (GEDI, Para) to manual start before the project is
+     * started, otherwise the project never reports the state started (default: true).
+     */
+    headless?: boolean;
+
     /** Timeout of the whole run in ms (default: 30 minutes). */
     timeout?: number;
 
@@ -81,8 +89,14 @@ export interface TestProjectResult {
     steps: TestProjectStep[];
     hostProject: HostProject;
 
-    /** File with the output of the script. */
+    /** File with the output of the last script run. */
     logFile: string;
+
+    /** Files with the output of all script runs. */
+    logFiles: string[];
+
+    /** UI managers whose start mode was set to manual. */
+    headlessManagers: string[];
 }
 
 /**
@@ -143,6 +157,49 @@ export function buildScriptArgs(
     return args;
 }
 
+function startsProject(step: TestProjectStep): boolean {
+    return step === 'start' || step === 'startTestManagers';
+}
+
+/**
+ * Split the steps after `create` when the project is started later, so the project can be
+ * prepared in between.
+ */
+export function splitSteps(steps: TestProjectStep[], headless = true): TestProjectStep[][] {
+    const create = steps.indexOf('create');
+    if (!headless || create < 0 || !steps.slice(create + 1).some(startsProject)) {
+        return [steps];
+    }
+    return [steps.slice(0, create + 1), steps.slice(create + 1)];
+}
+
+/**
+ * Folder of the test project created from a `testProj.<id>.config`.
+ */
+async function findTestProjectDir(
+    configPath: string,
+    version: string,
+    testRoot?: string,
+): Promise<string | undefined> {
+    const id = /"ID"\s*:\s*"([^"]+)"/.exec(fs.readFileSync(configPath, 'utf-8'))?.[1];
+    if (!id) {
+        return undefined;
+    }
+
+    const projectId = `${id}_${version}`;
+    for (const project of await getRegisteredProjects()) {
+        try {
+            if (project.getId() === projectId) {
+                return project.getDir();
+            }
+        } catch {
+            // entry without install directory
+        }
+    }
+
+    const fallback = testRoot ? path.join(testRoot, 'Projects', 'Running', projectId) : undefined;
+    return fallback && fs.existsSync(fallback) ? fallback : undefined;
+}
 /**
  * Run steps of the test project life cycle (create, start, startTestManagers, stop, delete).
  */
@@ -171,25 +228,44 @@ export async function runTestProjectSteps(options: TestProjectOptions): Promise<
 
     const logDir = path.join(host.dir, 'log');
     fs.mkdirSync(logDir, { recursive: true });
-    const logFile = path.join(
-        logDir,
-        `testProject_${new Date().toISOString().replace(/[:.]/g, '-')}.log`,
-    );
 
-    const args = buildScriptArgs(host.name, configPath, steps, options.autoStartTimeout);
-    log(`Executing: ${executable} ${args.join(' ')}`);
+    const segments = splitSteps(steps, options.headless !== false);
+    const logFiles: string[] = [];
+    const headlessManagers: string[] = [];
+    let exitCode: number | null = 0;
 
-    let exitCode: number | null;
-    try {
-        exitCode = await runProcess(executable, args, {
-            timeout: options.timeout ?? DEFAULT_TIMEOUT_MS,
-            signal: options.signal,
-            env: options.env,
-            logFile,
-        });
-    } catch (error) {
-        log(`Execution error: ${errorMessage(error)}`);
-        throw error;
+    for (const segment of segments) {
+        if (options.headless !== false && segment.some(startsProject)) {
+            const projectDir = await findTestProjectDir(configPath, host.version, testRoot);
+            if (projectDir) {
+                headlessManagers.push(...makeProjectHeadless(projectDir));
+            }
+        }
+
+        const logFile = path.join(
+            logDir,
+            `testProject_${new Date().toISOString().replace(/[:.]/g, '-')}.log`,
+        );
+        logFiles.push(logFile);
+
+        const args = buildScriptArgs(host.name, configPath, segment, options.autoStartTimeout);
+        log(`Executing: ${executable} ${args.join(' ')}`);
+
+        try {
+            exitCode = await runProcess(executable, args, {
+                timeout: options.timeout ?? DEFAULT_TIMEOUT_MS,
+                signal: options.signal,
+                env: options.env,
+                logFile,
+            });
+        } catch (error) {
+            log(`Execution error: ${errorMessage(error)}`);
+            throw error;
+        }
+
+        if (exitCode !== 0) {
+            break;
+        }
     }
 
     return {
@@ -198,6 +274,8 @@ export async function runTestProjectSteps(options: TestProjectOptions): Promise<
         failedStep: exitCode === null ? undefined : FAILED_STEP_BY_EXIT_CODE[exitCode],
         steps,
         hostProject: host,
-        logFile,
+        logFile: logFiles[logFiles.length - 1],
+        logFiles,
+        headlessManagers,
     };
 }

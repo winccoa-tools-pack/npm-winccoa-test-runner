@@ -485,7 +485,7 @@ npm run test:unit
 # Run only integration tests
 npm run test:integration
 
-# Run tests with a real WinCC OA 3.21+ installation (about 40 s, no license needed)
+# Run tests with a real WinCC OA 3.21+ installation (about 80 s, no license needed)
 npm run test:oa
 
 # Lint code

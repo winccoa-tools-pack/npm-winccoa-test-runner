@@ -14,7 +14,8 @@ in `winccoa-test-suite-structure`.
 | --- | --- |
 | `src/api/executor.ts` | runs one test script through `WCCOActrl` (`runProcess`) |
 | `src/api/host-project.ts` | creates, registers and removes the host project, installs `testProject.ctl` |
-| `src/api/test-project.ts` | life cycle steps through `testProject.ctl` |
+| `src/api/test-project.ts` | life cycle steps through `testProject.ctl`, split after `create` to prepare the project |
+| `src/api/project-config.ts` | sets login-prompting UI managers (`-m gedi`, `-m para`) to manual start in `config/progs` |
 | `src/api/config-validation.ts` | runs the validator bin of the formatter package |
 | `src/api/scaffold.ts` | generates the `WinCC_OA_Test` structure |
 | `src/utils/process.ts` | spawn with abort, timeout and log file |
@@ -54,7 +55,7 @@ npm run style-fix      # eslint, prettier, markdownlint
 npm run build
 npm run test:unit
 npm run test:integration
-npm run test:oa        # needs WinCC OA 3.21+, about 40 s, no license needed
+npm run test:oa        # needs WinCC OA 3.21+, about 80 s, no license needed
 ```
 
 `test:oa` creates a host project and a test project in the temp folder, runs an OaTest in it,

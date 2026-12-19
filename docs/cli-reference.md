@@ -53,6 +53,7 @@ Run steps of the test project life cycle, needs WinCC OA 3.21+. See [Test projec
 | `--host-project <name>` | automatic | Registered project that runs the script |
 | `--host-dir <path>` | automatic | Folder of the automatically created host project |
 | `--start-timeout <seconds>` | script default 60 | Time the project may take to start |
+| `--no-headless` | headless | Keep UI managers that ask for a login in the start mode of the project, see [Headless](test-project-lifecycle.md#headless-test-projects) |
 | `--timeout <ms>` | `1800000` | Timeout of the whole run |
 
 Prints the steps, the host project, the path of the log file and the result.

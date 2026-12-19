@@ -402,6 +402,10 @@ program
     .option('--host-dir <path>', 'Folder of the automatically created host project')
     .option('--start-timeout <seconds>', 'Seconds the project may take to start')
     .option('--timeout <ms>', 'Timeout of the whole run in milliseconds', '1800000')
+    .option(
+        '--no-headless',
+        'Keep UI managers that ask for a login (GEDI, Para) in the start mode of the project',
+    )
     .action(async (options) => {
         try {
             const result = await runTestProjectSteps({
@@ -415,11 +419,15 @@ program
                         ? undefined
                         : parseInt(options.startTimeout, 10),
                 timeout: parseInt(options.timeout, 10),
+                headless: options.headless,
             });
 
             console.log(`Steps:        ${result.steps.join(', ')}`);
             console.log(`Host project: ${result.hostProject.name}`);
             console.log(`Log:          ${result.logFile}`);
+            result.headlessManagers.forEach((manager) =>
+                console.log(`Manual start: UI manager ${manager}`),
+            );
             console.log(
                 result.success
                     ? 'Result:       success'

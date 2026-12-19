@@ -27,6 +27,7 @@ export {
     runTestProjectSteps,
     parseSteps,
     findTestRoot,
+    splitSteps,
     buildScriptArgs,
     TEST_PROJECT_STEPS,
     DEFAULT_TEST_PROJECT_STEPS,
@@ -41,6 +42,7 @@ export {
     TEST_PROJECT_SCRIPT,
 } from './api/host-project.js';
 export type { HostProject, HostProjectOptions } from './api/host-project.js';
+export { makeProgsHeadless, makeProjectHeadless } from './api/project-config.js';
 export {
     listSupportedVersions,
     resolveVersion,

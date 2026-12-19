@@ -16,7 +16,7 @@ Read the log file printed by the command (`<host project>/log/testProject_<time>
 | --- | --- |
 | `Project ... does not exist` while deleting | The project was removed from the registry but its folder is still there. Stop the processes that lock the folder and delete it |
 | `Timeout ... while waiting for pmon 'localhost:14999'` | The project config has no `pmonPort = 14999`, the project was only partly created (for example a killed `create`). Run `--steps stop,delete`, remove the folder and create it again |
-| `has the state 'Starting' instead of the expected state 'Started'` | A manager does not come up, for example because of a missing license. See the logs in the test project's `log` folder |
+| `has the state 'Starting' instead of the expected state 'Started'` | A manager does not come up. The usual cause is a UI manager (`-m gedi`) that waits for a login: the runner sets it to manual start, unless you use `--no-headless`. Otherwise see the logs in the test project's `log` folder |
 | `Cannot open file` for a script | `WCCOActrl` only finds scripts in the `scripts/` folders of the project, not by absolute path. The runner shortens paths for `run`; for own calls use the path below `scripts/` |
 | `The project is not yet registered` | `WCCOActrl` only runs in registered projects. Use `host ensure` or `--host-project` |
 

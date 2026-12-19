@@ -13,8 +13,9 @@ import { findRegisteredProject } from '../../src/utils/registry.js';
 
 /**
  * Tests with a real WinCC OA installation (3.21 or newer, default: the highest installed version,
- * or WINCCOA_TEST_VERSION). They register a host project and create a test project, no project is
- * started, so no license is needed. Without installation the tests are skipped.
+ * or WINCCOA_TEST_VERSION). They register a host project, create a test project, start it and run
+ * its test manager. The project runs in demo mode, no license is needed. Without installation the
+ * tests are skipped.
  */
 const version = process.env.WINCCOA_TEST_VERSION ?? listSupportedVersions()[0];
 const skip = version ? false : 'no WinCC OA 3.21+ installation found';
@@ -91,6 +92,26 @@ test(
                 });
 
                 assert.equal(exitCode, 0);
+            },
+        );
+
+        await t.test(
+            'the project starts although the default project has a GEDI that asks for a login',
+            async () => {
+                const result = await runTestProjectSteps({
+                    ...base,
+                    configPath: testProjectConfig,
+                    steps: ['start', 'startTestManagers'],
+                    autoStartTimeout: 120,
+                });
+
+                const log = fs.readFileSync(result.logFile, 'utf8');
+                assert.equal(
+                    result.success,
+                    true,
+                    `exit code ${result.exitCode}, ${result.failedStep}\n${log}`,
+                );
+                assert.deepEqual(result.headlessManagers, ['-m gedi']);
             },
         );
 

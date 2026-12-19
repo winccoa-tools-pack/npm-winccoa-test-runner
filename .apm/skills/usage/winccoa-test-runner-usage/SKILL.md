@@ -60,8 +60,12 @@ Default steps: `create,start,startTestManagers`. The output of the script is wri
 `<host project>/log/testProject_<time>.log`, its path is printed. Read it first on failure.
 
 A failed `start` leaves pmon and its managers running, finish with `--steps stop,delete`.
-`start` needs a usable project start: without license the project can stay in the state
-`Starting` and the step fails after `--start-timeout` seconds (default 60).
+`start` needs a project that reports the state started. The default project has a GEDI
+(`WCCOAui -m gedi`) that waits for a login, so pmon never reports the project as started and
+the step fails after `--start-timeout` seconds (default 60). The runner therefore sets such UI
+managers (`-m gedi`, `-m para`, without `-user` or `-n`) to manual start in `config/progs`
+before `start` and `startTestManagers` (`--no-headless` disables this; `create,start` in one
+call runs as two script calls). A missing license is no problem, the project runs in demo mode.
 
 ## Host project
 
